@@ -49,3 +49,11 @@ google-services.json
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# tooling & deploy artifacts
+.eslintcache
+.cache/
+deployment.log
+deployment.json
+deployment-url.txt
+health.json
