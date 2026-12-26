@@ -1,0 +1,15 @@
+# Non-runtime files excluded from Vercel CLI uploads (kept in git)
+.git
+.github
+docs
+README.md
+DEPLOY.md
+Screenshot 2024-09-04 at 22.11.12.png
+package-lock.json
+.oxlintrc.json
+*.tsbuildinfo
+.eslintcache
+deployment.log
+deployment.json
+deployment-url.txt
+health.json
