@@ -22,7 +22,7 @@ on:
 
 concurrency:
   group: ship-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   ship:
@@ -31,6 +31,7 @@ jobs:
     permissions:
       contents: read
     env:
+      NEXT_TELEMETRY_DISABLED: "1"
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -65,6 +66,9 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Lint and typecheck
+        run: bun run check
+
       - name: Pull Vercel production environment
         run: bunx --bun vercel pull --yes --environment="${{ github.event.inputs.environment || 'production' }}" --token="$VERCEL_TOKEN"
 
@@ -90,15 +94,15 @@ jobs:
           deployment_url="$(cat deployment-url.txt)"
           bunx vercel inspect "$deployment_url" --wait --timeout 3m --token="$VERCEL_TOKEN" --format=json > deployment.json
           page_status="ok"
-          if ! curl --fail --show-error --silent --location --max-time 20 "$deployment_url" > /dev/null; then
+          if ! curl --fail --show-error --silent --location --max-time 10 "$deployment_url" > /dev/null; then
             page_status="blocked-or-unavailable"
           fi
-          if ! curl --show-error --silent --location --max-time 20 "$deployment_url/api/health" > health.json; then
+          if ! curl --fail --show-error --silent --location --max-time 10 "$deployment_url/api/health" > health.json; then
             printf '{"ok":false,"env":{"missing":["health request failed"],"optionalMissing":[]}}' > health.json
           fi
           {
             echo "- Deployment status: $(node -e 'const fs=require("fs"); const d=JSON.parse(fs.readFileSync("deployment.json", "utf8")); console.log(d.readyState ?? d.state ?? "unknown")')"
             echo "- Deployment page: $deployment_url"
             echo "- Deployment page check: $page_status"
-            echo "- Health payload: $(node -e 'const fs=require("fs"); const h=JSON.parse(fs.readFileSync("health.json", "utf8")); console.log(JSON.stringify({ ok: h.ok, missing: h.env?.missing ?? [], optionalMissing: h.env?.optionalMissing ?? [] }))')"
+            echo "- Health payload: $(node -e 'const fs=require("fs"); let h={ok:false,env:{missing:["invalid health json"],optionalMissing:[]}}; try { h=JSON.parse(fs.readFileSync("health.json", "utf8")); } catch {} console.log(JSON.stringify({ ok: h.ok, missing: h.env?.missing ?? [], optionalMissing: h.env?.optionalMissing ?? [] }))')"
           } >> "$GITHUB_STEP_SUMMARY"
